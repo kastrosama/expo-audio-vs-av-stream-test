@@ -1,114 +1,69 @@
-import React, { useState, useRef } from 'react';
-import { StyleSheet, Text, View, TouchableOpacity } from 'react-native';
-import { Audio as ExpoAV } from 'expo-av';
-import * as ExpoAudio from 'expo-audio';
+import React, { useRef, useState } from 'react';
+import { Button, View, Text } from 'react-native';
+import { Audio } from 'expo-av';
+import { useAudioPlayer } from 'expo-audio';
 
-const STREAM_URL = 'http://178.32.146.187:8025/stream'; // your stream
+const STREAM_URL = 'http://178.32.146.187:8025/';
 
 export default function App() {
-  const [isPlayingAV, setIsPlayingAV] = useState(false);
-  const [isPlayingAudio, setIsPlayingAudio] = useState(false);
-  const avSoundRef = useRef(null);
-  const audioPlayerRef = useRef(null);
+  const [isAVPlaying, setIsAVPlaying] = useState(false);
+  const avSound = useRef(null);
 
-  const handleExpoAV = async () => {
+  const {
+    isPlaying: isAudioPlaying,
+    play,
+    pause,
+    error,
+  } = useAudioPlayer(STREAM_URL);
+
+  const handleAV = async () => {
     try {
-      if (isPlayingAV) {
-        await avSoundRef.current.pauseAsync();
-        setIsPlayingAV(false);
+      if (!avSound.current) {
+        const { sound } = await Audio.Sound.createAsync(
+          { uri: STREAM_URL },
+          { shouldPlay: true }
+        );
+        avSound.current = sound;
+        setIsAVPlaying(true);
       } else {
-        if (!avSoundRef.current) {
-          const { sound } = await ExpoAV.Sound.createAsync(
-            { uri: STREAM_URL },
-            { shouldPlay: true }
-          );
-          avSoundRef.current = sound;
+        const status = await avSound.current.getStatusAsync();
+        if (status.isPlaying) {
+          await avSound.current.pauseAsync();
+          setIsAVPlaying(false);
         } else {
-          await avSoundRef.current.playAsync();
+          await avSound.current.playAsync();
+          setIsAVPlaying(true);
         }
-        setIsPlayingAV(true);
       }
-    } catch (err) {
-      console.error('Expo AV error:', err);
+    } catch (e) {
+      console.log('expo-av error', e);
     }
   };
 
-  const handleExpoAudio = async () => {
+  const handleAudio = async () => {
     try {
-      if (!isPlayingAudio) {
-        const audio = new ExpoAudio.Audio({
-          source: { uri: STREAM_URL },
-          onPlaybackStatusUpdate: (status) => {
-            console.log('Expo Audio Status:', status);
-          }
-        });
-
-        audioPlayerRef.current = audio;
-
-        await audio.loadAsync(); // Fails here or does nothing
-        await audio.playAsync(); // Expected to fail or do nothing
-        setIsPlayingAudio(true);
+      if (isAudioPlaying) {
+        await pause();
       } else {
-        await audioPlayerRef.current.pauseAsync();
-        setIsPlayingAudio(false);
+        await play();
       }
-    } catch (err) {
-      console.error('Expo Audio error:', err);
+    } catch (e) {
+      console.log('expo-audio error', e);
     }
   };
 
   return (
-    <View style={styles.container}>
-      <Text style={styles.title}>Expo AV vs Expo Audio Stream Test</Text>
-
-      <TouchableOpacity style={styles.button} onPress={handleExpoAV}>
-        <Text style={styles.buttonText}>
-          {isPlayingAV ? 'Pause (expo-av)' : 'Play Stream (expo-av)'}
-        </Text>
-      </TouchableOpacity>
-
-      <TouchableOpacity style={styles.button} onPress={handleExpoAudio}>
-        <Text style={styles.buttonText}>
-          {isPlayingAudio ? 'Pause (expo-audio)' : 'Play Stream (expo-audio)'}
-        </Text>
-      </TouchableOpacity>
-
-      <Text style={styles.note}>
-        If expo-audio fails, check console output for error.
-      </Text>
+    <View style={{ padding: 50 }}>
+      <Button
+        title={isAVPlaying ? 'Pause (expo-av)' : 'Play (expo-av)'}
+        onPress={handleAV}
+      />
+      <View style={{ height: 20 }} />
+      <Button
+        title={isAudioPlaying ? 'Pause (expo-audio)' : 'Play (expo-audio)'}
+        onPress={handleAudio}
+      />
+      {error && <Text>expo-audio error: {error.message}</Text>}
     </View>
   );
 }
-
-const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-    backgroundColor: '#121212',
-    alignItems: 'center',
-    justifyContent: 'center',
-    padding: 20
-  },
-  title: {
-    color: '#fff',
-    fontSize: 18,
-    marginBottom: 20
-  },
-  button: {
-    backgroundColor: '#1db954',
-    padding: 15,
-    borderRadius: 10,
-    marginVertical: 10,
-    width: '100%'
-  },
-  buttonText: {
-    color: '#fff',
-    textAlign: 'center',
-    fontWeight: 'bold'
-  },
-  note: {
-    marginTop: 30,
-    color: '#aaa',
-    fontSize: 12,
-    textAlign: 'center'
-  }
-});
