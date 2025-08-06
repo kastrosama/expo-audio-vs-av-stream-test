@@ -23,3 +23,5 @@ npx create-expo-app
 # Or clone this repo and run:
 npm install
 npm start
+
+- Updated to use correct `expo-audio` API (`useAudioPlayer`) based on dev feedback
